@@ -1,0 +1,87 @@
+name: calendar
+
+# calendar.json'ı BLS / BEA iCal + manuel merkez bankası tarihlerinden üretir ve GitHub Pages'e yayınlar.
+# BLS takvimini Cuma ~15:30 ET'de günceller; günlük 21:40 UTC çalışması bunu yakalar.
+
+on:
+  schedule:
+    - cron: '40 21 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['pipeline/**', '.github/workflows/calendar.yml']
+
+permissions:
+  contents: write # keepalive commit'i için
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Unit tests
+        run: python -m unittest pipeline/test_build_calendar.py -v
+
+      - name: Yayındaki takvimi indir (kaynak hata verirse yedek)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .html_url 2>/dev/null || true)"
+          [ -n "$base" ] || base="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          echo "Pages: $base"
+          curl -fsSL "${base%/}/calendar.json" -o previous.json || echo '{}' > previous.json
+
+      - name: Build
+        run: |
+          mkdir -p dist
+          python pipeline/build_calendar.py --out dist/calendar.json --previous previous.json
+
+      - name: Sanity check
+        run: |
+          python - <<'PY'
+          import json, time
+          d = json.load(open('dist/calendar.json'))
+          future = [e for e in d['events'] if e['t'] > time.time()]
+          high = [e for e in future if e['impact'] == 'high']
+          print(d['sources']); print(len(future), 'future /', len(high), 'high')
+          assert len(high) >= 10, 'too few high-impact events – refusing to publish'
+          PY
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      # Public repo'larda 60 gün commit olmazsa GitHub zamanlanmış workflow'ları kapatır.
+      # 45 günü geçtiyse boş bir commit atarak sayacı sıfırlar.
+      - name: Keepalive
+        if: github.event_name == 'schedule'
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 45 * 86400 )) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: keepalive"
+            git push
+          else
+            echo "son commit $(( ($(date +%s) - last) / 86400 )) gün önce – gerek yok"
+          fi
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
