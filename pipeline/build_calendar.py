@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -28,7 +29,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
-UA = "SeansCalendarBot/1.0 (+https://github.com/; calendar build for a trading-session app)"
+# Honest, contactable bot identity (BLS asks automated clients to identify themselves).
+# Set CALENDAR_CONTACT (e-mail or URL) as a GitHub Actions variable.
+CONTACT = os.environ.get("CALENDAR_CONTACT", "").strip() or "https://github.com/" + os.environ.get("GITHUB_REPOSITORY", "")
+UA = f"SeansCalendarBot/1.1 (+{CONTACT}; once-daily release-calendar fetch)"
 SOURCES = {
     "bls": "https://www.bls.gov/schedule/news_release/bls.ics",
     "bea": "https://www.bea.gov/news/schedule/ics",
@@ -255,8 +259,13 @@ def build(now: datetime, offline: bool, previous: dict | None, fetcher=fetch) ->
                 status[src] = f"ok ({len(got)})"
             except Exception as ex:  # keep last good data for this source
                 kept = [e for e in (previous or {}).get("events", []) if e.get("src") == src]
+                note = f"önceki {len(kept)} kayıt korundu"
+                if not kept:
+                    # Nothing published yet → fall back to the dates copied from the official schedule pages.
+                    kept = [e for e in series_events(HERE / "seed_events.json") if e["src"] == src]
+                    note = f"seed'den {len(kept)} kayıt"
                 events += kept
-                status[src] = f"HATA: {ex!s:.120} – önceki {len(kept)} kayıt korundu"
+                status[src] = f"HATA: {ex!s:.120} – {note}"
     events += series_events(HERE / "manual_events.json")
     status["manual"] = "ok"
     events += jobless_claims(now.date() - timedelta(days=2), now.date() + timedelta(days=400))

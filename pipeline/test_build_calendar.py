@@ -142,6 +142,22 @@ class T(unittest.TestCase):
         self.assertTrue(status["bls"].startswith("HATA"))
         self.assertTrue(status["bea"].startswith("ok"))
 
+    def test_bls_blocked_without_previous_falls_back_to_seed(self):
+        def fake(url):
+            if "bls" in url:
+                raise OSError("HTTP Error 403: Forbidden")
+            return BEA
+
+        cal, status = bc.build(NOW, offline=False, previous={}, fetcher=fake)
+        ids = {e["id"] for e in cal["events"]}
+        self.assertIn("cpi-2027-01-13", ids)
+        self.assertIn("nfp-2027-01-08", ids)
+        self.assertIn("seed'den", status["bls"])
+
+    def test_user_agent_is_identifiable(self):
+        self.assertTrue(bc.UA.startswith("SeansCalendarBot/"))
+        self.assertIn("+", bc.UA)
+
     def test_build_offline_seed(self):
         cal, _ = bc.build(NOW, offline=True, previous=None)
         ids = {e["id"] for e in cal["events"]}

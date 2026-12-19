@@ -42,6 +42,8 @@ jobs:
           curl -fsSL "${base%/}/calendar.json" -o previous.json || echo '{}' > previous.json
 
       - name: Build
+        env:
+          CALENDAR_CONTACT: ${{ vars.CALENDAR_CONTACT }}
         run: |
           mkdir -p dist
           python pipeline/build_calendar.py --out dist/calendar.json --previous previous.json
