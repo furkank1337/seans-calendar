@@ -59,6 +59,19 @@ jobs:
           assert len(high) >= 10, 'too few high-impact events – refusing to publish'
           PY
 
+      # Uygulama derlemesi bu dosyayı uygulamaya gömer (çevrimdışı takvim); git ile okunabilsin diye
+      # ayrı bir 'data' dalına da konur.
+      - name: data dalına yayınla
+        run: |
+          rm -rf /tmp/data && mkdir -p /tmp/data && cp dist/calendar.json /tmp/data/
+          cd /tmp/data
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add calendar.json
+          git commit -qm "calendar.json $(date -u +%FT%TZ)"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
