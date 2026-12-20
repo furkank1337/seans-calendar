@@ -23,6 +23,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -59,9 +61,28 @@ jobs:
           assert len(high) >= 10, 'too few high-impact events – refusing to publish'
           PY
 
+      # Olaylar yayındakiyle aynıysa hiçbir şey yayınlanmaz: Pages'teki dosya ve ETag'i değişmez,
+      # otomatik güncellemesi açık telefonlar 304 alır ve hiçbir şey indirmez.
+      - name: Değişiklik var mı
+        id: diff
+        run: |
+          python - <<'PY'
+          import json, os
+          new = json.load(open('dist/calendar.json'))['events']
+          try:
+              old = json.load(open('previous.json')).get('events')
+          except Exception:
+              old = None
+          changed = new != old
+          print('takvim değişti' if changed else 'değişiklik yok – yayın atlanıyor')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f"changed={'true' if changed else 'false'}\n")
+          PY
+
       # Uygulama derlemesi bu dosyayı uygulamaya gömer (çevrimdışı takvim); git ile okunabilsin diye
       # ayrı bir 'data' dalına da konur.
       - name: data dalına yayınla
+        if: steps.diff.outputs.changed == 'true'
         run: |
           rm -rf /tmp/data && mkdir -p /tmp/data && cp dist/calendar.json /tmp/data/
           cd /tmp/data
@@ -73,6 +94,7 @@ jobs:
           git push -fq "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
 
       - uses: actions/upload-pages-artifact@v5
+        if: steps.diff.outputs.changed == 'true'
         with:
           path: dist
 
@@ -93,6 +115,7 @@ jobs:
 
   deploy:
     needs: build
+    if: needs.build.outputs.changed == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
