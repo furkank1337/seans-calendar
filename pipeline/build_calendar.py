@@ -30,9 +30,9 @@ from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
 # Honest, contactable bot identity (BLS asks automated clients to identify themselves).
-# Set CALENDAR_CONTACT (e-mail or URL) as a GitHub Actions variable.
-CONTACT = os.environ.get("CALENDAR_CONTACT", "").strip() or "https://github.com/" + os.environ.get("GITHUB_REPOSITORY", "")
-UA = f"SeansCalendarBot/1.1 (+{CONTACT}; once-daily release-calendar fetch)"
+# Publisher contact (Trader Post). A CALENDAR_CONTACT Actions variable overrides it.
+CONTACT = os.environ.get("CALENDAR_CONTACT", "").strip() or "turkishtraders1337@gmail.com"
+UA = f"SessoraCalendarBot/1.2 (Trader Post; +{CONTACT}; once-daily release-calendar fetch)"
 SOURCES = {
     "bls": "https://www.bls.gov/schedule/news_release/bls.ics",
     "bea": "https://www.bea.gov/news/schedule/ics",
