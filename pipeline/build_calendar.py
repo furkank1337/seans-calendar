@@ -64,8 +64,8 @@ RULES: dict[str, list[Rule]] = {
         Rule(re.compile(r"^Employment Cost Index$", re.I), "eci", "Employment Cost Index", "medium"),
     ],
     "bea": [
-        Rule(re.compile(r"^Gross Domestic Product.*\(Advance Estimate\)", re.I), "gdp", "GDP (Öncü)", "high"),
-        Rule(re.compile(r"^Gross Domestic Product.*\((Second|Third) Estimate\)", re.I), "gdp", "GDP (Revize)", "medium"),
+        Rule(re.compile(r"^(GDP|Gross Domestic Product)\b.*\(Advance Estimate\)", re.I), "gdp", "GDP (Öncü)", "high"),
+        Rule(re.compile(r"^(GDP|Gross Domestic Product)\b.*\((Second|Third) Estimate\)", re.I), "gdp", "GDP (Revize)", "medium"),
         Rule(re.compile(r"^Personal Income and Outlays", re.I), "pce", "PCE / Kişisel Gelir", "high"),
         Rule(re.compile(r"International Trade in Goods and Services", re.I), "trade", "Dış Ticaret Dengesi", "medium"),
     ],
@@ -256,7 +256,8 @@ def build(now: datetime, offline: bool, previous: dict | None, fetcher=fetch) ->
                 if not got:
                     raise ValueError("0 eşleşen etkinlik (format değişmiş olabilir)")
                 events += got
-                status[src] = f"ok ({len(got)})"
+                days = sorted(datetime.fromtimestamp(e["t"], timezone.utc).date().isoformat() for e in got)
+                status[src] = f"ok ({len(got)}; {days[0]}..{days[-1]})"
             except Exception as ex:  # keep last good data for this source
                 kept = [e for e in (previous or {}).get("events", []) if e.get("src") == src]
                 note = f"önceki {len(kept)} kayıt korundu"
@@ -277,6 +278,18 @@ def build(now: datetime, offline: bool, previous: dict | None, fetcher=fetch) ->
     for e in events:
         if lo <= e["t"] <= hi:
             by_id[e["id"]] = e
+    # A live feed can be "ok" yet not reach the coming months yet (BLS lists the next year late).
+    # Any seeded series with nothing in the window is filled from the dates copied off the official pages.
+    if not offline:
+        have = {i.rsplit("-", 3)[0] for i in by_id}
+        added = 0
+        for e in series_events(HERE / "seed_events.json"):
+            key = e["id"].rsplit("-", 3)[0]
+            if key not in have and lo <= e["t"] <= hi:
+                by_id[e["id"]] = e
+                added += 1
+        if added:
+            status["seed"] = f"{added} kayıt eklendi (kaynakta ileri tarih yok)"
     out = sorted(by_id.values(), key=lambda e: (e["t"], e["id"]))
     return {"v": 1, "generatedAt": now.astimezone(timezone.utc).isoformat(timespec="seconds"), "sources": status, "events": out}, status
 

@@ -154,6 +154,26 @@ class T(unittest.TestCase):
         self.assertIn("nfp-2027-01-08", ids)
         self.assertIn("seed'den", status["bls"])
 
+    def test_bea_short_gdp_title(self):
+        ev = [{"summary": "GDP (Advance Estimate), 1st Quarter 2027", "start": datetime(2027, 4, 29, 12, 30, tzinfo=timezone.utc)},
+              {"summary": "GDP (Second Estimate) and Corporate Profits, 1st Quarter 2027", "start": datetime(2027, 5, 27, 12, 30, tzinfo=timezone.utc)},
+              {"summary": "GDP by County and Personal Income by County, 2025", "start": datetime(2026, 12, 8, 13, 30, tzinfo=timezone.utc)}]
+        got = bc.classify("bea", ev)
+        self.assertEqual([(e["id"], e["impact"]) for e in got], [("gdp-2027-04-29", "high"), ("gdp-2027-05-27", "medium")])
+
+    def test_live_feed_without_future_dates_is_filled_from_seed(self):
+        past_only = BLS.replace("20270108T083000", "20251205T083000").replace("20270413T083000", "20251210T083000")
+
+        def fake(url):
+            return past_only if "bls" in url else BEA
+
+        cal, status = bc.build(NOW, offline=False, previous={}, fetcher=fake)
+        ids = {e["id"] for e in cal["events"]}
+        self.assertTrue(status["bls"].startswith("ok"))
+        self.assertIn("cpi-2027-01-13", ids)
+        self.assertIn("nfp-2027-01-08", ids)
+        self.assertIn("seed", status)
+
     def test_user_agent_is_identifiable(self):
         self.assertTrue(bc.UA.startswith("SessoraCalendarBot/") and "@" in bc.UA)
         self.assertIn("+", bc.UA)
