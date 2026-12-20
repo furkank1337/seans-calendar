@@ -175,7 +175,7 @@ class T(unittest.TestCase):
         self.assertIn("seed", status)
 
     def test_user_agent_is_identifiable(self):
-        self.assertTrue(bc.UA.startswith("SessoraCalendarBot/") and "@" in bc.UA)
+        self.assertTrue(bc.UA.startswith("WicktimeCalendarBot/") and "@" in bc.UA)
         self.assertIn("+", bc.UA)
 
     def test_build_offline_seed(self):

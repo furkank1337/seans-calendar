@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 # Honest, contactable bot identity (BLS asks automated clients to identify themselves).
 # Publisher contact (Trader Post). A CALENDAR_CONTACT Actions variable overrides it.
 CONTACT = os.environ.get("CALENDAR_CONTACT", "").strip() or "turkishtraders1337@gmail.com"
-UA = f"SessoraCalendarBot/1.2 (Trader Post; +{CONTACT}; once-daily release-calendar fetch)"
+UA = f"WicktimeCalendarBot/1.2 (Trader Post; +{CONTACT}; once-daily release-calendar fetch)"
 SOURCES = {
     "bls": "https://www.bls.gov/schedule/news_release/bls.ics",
     "bea": "https://www.bea.gov/news/schedule/ics",
